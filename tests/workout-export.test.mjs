@@ -24,3 +24,30 @@ test("workout export preserves all sets and derives completed-set trends only", 
   assert.equal(result.exercise_trends[0].entries[0].best_weight, 100);
   assert.equal(result.exercise_trends[0].entries[0].estimated_one_rep_max, 117);
 });
+
+test("workout export records the order exercises were actually performed", () => {
+  const squat = { id: "squat", name: "Squat", muscle_group: "quads", equipment: "barbell", type: "strength" };
+  const row = { id: "row", name: "Row", muscle_group: "back", equipment: "cable", type: "strength" };
+  const curl = { id: "curl", name: "Curl", muscle_group: "biceps", equipment: "dumbbell", type: "strength" };
+  const set = (id, done, completed_at) => ({
+    id, set_number: 1, weight: 100, reps: 8, rpe: null, duration_seconds: null, level: null, done, created_at: "2026-11-02T10:00:00Z", completed_at,
+  });
+  const result = buildWorkoutExport([
+    {
+      id: "workout-1", performed_on: "2026-11-02", notes: null, finished_at: null, created_at: "2026-11-02T10:00:00Z",
+      regime: null, routine: null,
+      session_exercises: [
+        { id: "se-squat", position: 0, notes: null, created_at: "2026-11-02T10:00:00Z", exercise: squat, sets: [set("a", true, "2026-11-02T10:20:00Z")] },
+        { id: "se-row", position: 1, notes: null, created_at: "2026-11-02T10:00:00Z", exercise: row, sets: [set("b", true, "2026-11-02T10:05:00Z")] },
+        { id: "se-curl", position: 2, notes: null, created_at: "2026-11-02T10:00:00Z", exercise: curl, sets: [set("c", false, null)] },
+      ],
+    },
+  ], { from: null, to: null }, "2026-11-03T00:00:00.000Z");
+
+  const byName = Object.fromEntries(result.workouts[0].session_exercises.map((entry) => [entry.exercise.name, entry]));
+  assert.equal(byName.Row.performed_position, 0);
+  assert.equal(byName.Squat.performed_position, 1);
+  assert.equal(byName.Curl.performed_position, 2);
+  assert.equal(byName.Row.performed_at, "2026-11-02T10:05:00Z");
+  assert.equal(byName.Curl.performed_at, null);
+});

@@ -77,6 +77,8 @@ export interface WorkoutSet {
   level: number | null; // cardio (e.g. stair-master level)
   done: boolean;
   created_at: string;
+  /** When the set was marked done, used to derive the order exercises were performed. */
+  completed_at: string | null;
 }
 
 export interface BodyStat {

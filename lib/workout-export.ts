@@ -17,11 +17,17 @@ export interface ExportSet {
   level: number | null;
   done: boolean;
   created_at: string;
+  completed_at?: string | null;
 }
 
 export interface ExportSessionExercise {
   id: string;
+  /** Position in the session/routine list, which the user can reorder. */
   position: number;
+  /** Zero-based order the exercise was actually performed in, from its first completed set. */
+  performed_position: number;
+  /** Timestamp of the first completed set, or null if nothing was logged. */
+  performed_at: string | null;
   notes: string | null;
   created_at: string;
   exercise: {
@@ -76,11 +82,35 @@ function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+function firstCompletedAt(exercise: ExportSessionExercise): string | null {
+  let first: string | null = null;
+  for (const set of exercise.sets) {
+    if (!set.done || !set.completed_at) continue;
+    if (!first || set.completed_at < first) first = set.completed_at;
+  }
+  return first;
+}
+
 function sortWorkout(workout: ExportSession): ExportSession {
-  workout.session_exercises.sort((a, b) => a.position - b.position);
   for (const exercise of workout.session_exercises) {
     exercise.sets.sort((a, b) => a.set_number - b.set_number);
+    exercise.performed_at = firstCompletedAt(exercise);
   }
+
+  // Actual performance order: first completed set wins, unlogged exercises keep list order last.
+  const performed = [...workout.session_exercises].sort((a, b) => {
+    if (a.performed_at && b.performed_at) {
+      return a.performed_at.localeCompare(b.performed_at) || a.position - b.position;
+    }
+    if (a.performed_at) return -1;
+    if (b.performed_at) return 1;
+    return a.position - b.position;
+  });
+  performed.forEach((exercise, index) => {
+    exercise.performed_position = index;
+  });
+
+  workout.session_exercises.sort((a, b) => a.position - b.position);
   return workout;
 }
 
